@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProctorAI × ERP Integration Architecture</title>
+
+<!-- Three.js for 3D -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- GSAP for animations -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/TextPlugin.min.js"></script>
+
+<style>
+/* ═══════════════════════════════════════════ */
+/*  RESET & BASE                              */
+/* ═══════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-primary:#0a0a0f;
+  --bg-secondary:#12121a;
+  --bg-card:#1a1a2e;
+  --accent-cyan:#00f0ff;
+  --accent-purple:#a855f7;
+  --accent-green:#22c55e;
+  --accent-red:#ef4444;
+  --accent-yellow:#eab308;
+  --accent-orange:#f97316;
+  --accent-blue:#3b82f6;
+  --text-primary:#e2e8f0;
+  --text-secondary:#94a3b8;
+  --glow-cyan:0 0 30px rgba(0,240,255,.3);
+  --glow-purple:0 0 30px rgba(168,85,247,.3);
+  --glow-green:0 0 30px rgba(34,197,94,.3);
+}
+html{scroll-behavior:smooth;overflow-x:hidden}
+body{
+  background:var(--bg-primary);
+  color:var(--text-primary);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  overflow-x:hidden;
+  line-height:1.7;
+}
+::selection{background:var(--accent-cyan);color:#000}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg-primary)}
+::-webkit-scrollbar-thumb{background:var(--accent-cyan);border-radius:3px}
+
+/* ═══════════════════════════════════════════ */
+/*  CANVAS BACKGROUNDS                        */
+/* ═══════════════════════════════════════════ */
+#bg-canvas{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;
+}
+.content-wrap{position:relative;z-index:1}
+
+/* ═══════════════════════════════════════════ */
+/*  NAVIGATION                                */
+/* ═══════════════════════════════════════════ */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  backdrop-filter:blur(20px);
+  background:rgba(10,10,15,.8);
+  border-bottom:1px solid rgba(0,240,255,.1);
+  padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  height:60px;
+  transition:transform .3s;
+}
+.nav.hidden{transform:translateY(-100%)}
+.nav-logo{
+  font-size:1.2rem;font-weight:800;
+  background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  letter-spacing:1px;
+}
+.nav-links{display:flex;gap:1.5rem;list-style:none}
+.nav-links a{
+  color:var(--text-secondary);text-decoration:none;
+  font-size:.85rem;font-weight:500;
+  transition:color .3s;position:relative;
+}
+.nav-links a:hover{color:var(--accent-cyan)}
+.nav-links a::after{
+  content:'';position:absolute;bottom:-2px;left:0;
+  width:0;height:2px;background:var(--accent-cyan);
+  transition:width .3s;
+}
+.nav-links a:hover::after{width:100%}
+.nav-progress{
+  position:absolute;bottom:0;left:0;height:2px;
+  background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));
+  width:0;transition:width .1s linear;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  SECTION BASE                              */
+/* ═══════════════════════════════════════════ */
+section{
+  min-height:100vh;padding:100px 2rem 80px;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  position:relative;
+}
+.section-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.4rem 1rem;border-radius:999px;
+  font-size:.75rem;font-weight:700;letter-spacing:2px;
+  text-transform:uppercase;margin-bottom:1.5rem;
+}
+.section-title{
+  font-size:clamp(2rem,5vw,3.5rem);font-weight:900;
+  text-align:center;margin-bottom:1rem;
+  line-height:1.2;
+}
+.section-subtitle{
+  font-size:1.1rem;color:var(--text-secondary);
+  text-align:center;max-width:700px;margin-bottom:3rem;
+}
+.highlight-cyan{color:var(--accent-cyan)}
+.highlight-purple{color:var(--accent-purple)}
+.highlight-green{color:var(--accent-green)}
+.highlight-red{color:var(--accent-red)}
+.highlight-yellow{color:var(--accent-yellow)}
+.highlight-orange{color:var(--accent-orange)}
+
+/* ═══════════════════════════════════════════ */
+/*  HERO SECTION                              */
+/* ═══════════════════════════════════════════ */
+#hero{min-height:100vh;position:relative;overflow:hidden}
+.hero-content{text-align:center;position:relative}
+.hero-overline{
+  font-size:.8rem;color:var(--accent-cyan);
+  letter-spacing:4px;text-transform:uppercase;
+  margin-bottom:1rem;font-weight:600;
+  opacity:0;
+}
+.hero-title{
+  font-size:clamp(2.5rem,7vw,5rem);
+  font-weight:900;line-height:1.1;
+  margin-bottom:1.5rem;opacity:0;
+}
+.hero-title .line1{
+  background:linear-gradient(135deg,#fff,#cbd5e1);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero-title .line2{
+  background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero-desc{
+  font-size:1.2rem;color:var(--text-secondary);
+  max-width:650px;margin:0 auto 2rem;opacity:0;
+}
+.hero-badges{
+  display:flex;gap:1rem;justify-content:center;
+  flex-wrap:wrap;opacity:0;
+}
+.hero-badge{
+  display:flex;align-items:center;gap:.5rem;
+  padding:.6rem 1.2rem;border-radius:10px;
+  font-size:.85rem;font-weight:600;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.03);
+}
+.hero-badge .icon{font-size:1.1rem}
+.scroll-indicator{
+  position:absolute;bottom:30px;left:50%;
+  transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;
+  gap:.5rem;opacity:0;
+}
+.scroll-mouse{
+  width:26px;height:40px;border:2px solid var(--accent-cyan);
+  border-radius:13px;position:relative;
+}
+.scroll-dot{
+  width:4px;height:8px;background:var(--accent-cyan);
+  border-radius:2px;position:absolute;
+  top:8px;left:50%;transform:translateX(-50%);
+  animation:scrollDot 1.5s ease-in-out infinite;
+}
+@keyframes scrollDot{
+  0%,100%{opacity:1;transform:translateX(-50%) translateY(0)}
+  50%{opacity:.3;transform:translateX(-50%) translateY(12px)}
+}
+.scroll-text{font-size:.7rem;color:var(--text-secondary);letter-spacing:2px}
+
+/* ═══════════════════════════════════════════ */
+/*  3D ROTATING CUBE                          */
+/* ═══════════════════════════════════════════ */
+.cube-container{
+  perspective:1000px;width:120px;height:120px;
+  margin:0 auto 2rem;
+}
+.cube{
+  width:120px;height:120px;position:relative;
+  transform-style:preserve-3d;
+  animation:rotateCube 8s linear infinite;
+}
+@keyframes rotateCube{
+  0%{transform:rotateX(0) rotateY(0)}
+  100%{transform:rotateX(360deg) rotateY(360deg)}
+}
+.cube-face{
+  position:absolute;width:120px;height:120px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;font-weight:900;
+  border:2px solid;border-radius:10px;
+  backdrop-filter:blur(5px);
+}
+.cube-face.front{
+  transform:translateZ(60px);
+  background:rgba(0,240,255,.1);border-color:rgba(0,240,255,.4);
+  color:var(--accent-cyan);
+}
+.cube-face.back{
+  transform:rotateY(180deg) translateZ(60px);
+  background:rgba(168,85,247,.1);border-color:rgba(168,85,247,.4);
+  color:var(--accent-purple);
+}
+.cube-face.right{
+  transform:rotateY(90deg) translateZ(60px);
+  background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.4);
+  color:var(--accent-green);
+}
+.cube-face.left{
+  transform:rotateY(-90deg) translateZ(60px);
+  background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.4);
+  color:var(--accent-blue);
+}
+.cube-face.top{
+  transform:rotateX(90deg) translateZ(60px);
+  background:rgba(249,115,22,.1);border-color:rgba(249,115,22,.4);
+  color:var(--accent-orange);
+}
+.cube-face.bottom{
+  transform:rotateX(-90deg) translateZ(60px);
+  background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.4);
+  color:var(--accent-yellow);
+}
+
+/* ═══════════════════════════════════════════ */
+/*  OVERVIEW CARDS (what's correct)           */
+/* ═══════════════════════════════════════════ */
+.overview-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:1.5rem;max-width:1100px;width:100%;
+}
+.overview-card{
+  background:var(--bg-card);
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;padding:2rem;
+  position:relative;overflow:hidden;
+  opacity:0;transform:translateY(40px);
+  transition:border-color .3s,box-shadow .3s,transform .3s;
+}
+.overview-card:hover{
+  border-color:rgba(0,240,255,.3);
+  box-shadow:var(--glow-cyan);
+  transform:translateY(-5px) !important;
+}
+.overview-card .card-icon{
+  width:50px;height:50px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;margin-bottom:1rem;
+}
+.overview-card h3{font-size:1.1rem;font-weight:700;margin-bottom:.5rem}
+.overview-card p{font-size:.9rem;color:var(--text-secondary);line-height:1.6}
+.card-checkmark{
+  position:absolute;top:1rem;right:1rem;
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(34,197,94,.15);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--accent-green);font-size:.9rem;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  FLAW SECTIONS                             */
+/* ═══════════════════════════════════════════ */
+.flaw-section{position:relative;overflow:hidden}
+.flaw-number{
+  position:absolute;top:50%;right:-5%;
+  transform:translateY(-50%);
+  font-size:clamp(15rem,25vw,30rem);
+  font-weight:900;
+  opacity:.03;
+  line-height:1;
+  pointer-events:none;
+}
+.flaw-container{
+  max-width:1100px;width:100%;
+  display:grid;grid-template-columns:1fr 1fr;gap:3rem;
+  align-items:center;
+}
+.flaw-visual{
+  position:relative;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* Problem/Solution side-by-side */
+.comparison-box{
+  width:100%;
+  border-radius:20px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.08);
+}
+.comp-header{
+  padding:1rem 1.5rem;font-weight:700;font-size:.9rem;
+  display:flex;align-items:center;gap:.5rem;
+  letter-spacing:1px;text-transform:uppercase;
+}
+.comp-header.bad{
+  background:rgba(239,68,68,.1);
+  border-bottom:2px solid var(--accent-red);
+  color:var(--accent-red);
+}
+.comp-header.good{
+  background:rgba(34,197,94,.1);
+  border-bottom:2px solid var(--accent-green);
+  color:var(--accent-green);
+}
+.comp-body{
+  padding:1.5rem;background:var(--bg-card);
+}
+.comp-body pre{
+  font-family:'Fira Code','Cascadia Code',monospace;
+  font-size:.78rem;line-height:1.8;color:var(--text-secondary);
+  white-space:pre-wrap;
+}
+.comp-body .hl{color:var(--accent-cyan);font-weight:600}
+.comp-body .warn{color:var(--accent-yellow);font-weight:600}
+.comp-body .err{color:var(--accent-red);font-weight:600}
+.comp-body .ok{color:var(--accent-green);font-weight:600}
+
+/* ═══════════════════════════════════════════ */
+/*  ANIMATED FLOW DIAGRAM                     */
+/* ═══════════════════════════════════════════ */
+.flow-diagram{
+  max-width:1000px;width:100%;position:relative;
+}
+.flow-step{
+  display:flex;align-items:flex-start;gap:1.5rem;
+  margin-bottom:0;padding:1.5rem 0;
+  opacity:0;transform:translateX(-30px);
+  position:relative;
+}
+.flow-step::before{
+  content:'';position:absolute;
+  left:24px;top:52px;bottom:-1.5rem;
+  width:2px;
+  background:linear-gradient(180deg,var(--accent-cyan),transparent);
+}
+.flow-step:last-child::before{display:none}
+.flow-icon{
+  width:50px;height:50px;min-width:50px;
+  border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;position:relative;z-index:2;
+}
+.flow-content{flex:1}
+.flow-content h4{
+  font-size:1rem;font-weight:700;
+  margin-bottom:.3rem;
+}
+.flow-content p{
+  font-size:.88rem;color:var(--text-secondary);
+  line-height:1.6;
+}
+.flow-code{
+  margin-top:.8rem;padding:1rem;
+  background:rgba(0,0,0,.4);border-radius:10px;
+  border:1px solid rgba(255,255,255,.05);
+  font-family:'Fira Code',monospace;
+  font-size:.75rem;color:var(--accent-cyan);
+  line-height:1.7;white-space:pre-wrap;
+  overflow-x:auto;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  3D FLIP CARDS                             */
+/* ═══════════════════════════════════════════ */
+.flip-card-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+  gap:2rem;max-width:1100px;width:100%;
+}
+.flip-card{
+  perspective:1000px;height:320px;cursor:pointer;
+}
+.flip-card-inner{
+  width:100%;height:100%;position:relative;
+  transform-style:preserve-3d;
+  transition:transform .6s cubic-bezier(.4,.2,.2,1);
+}
+.flip-card:hover .flip-card-inner{transform:rotateY(180deg)}
+.flip-card-front,.flip-card-back{
+  position:absolute;width:100%;height:100%;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border-radius:20px;padding:2rem;
+  display:flex;flex-direction:column;justify-content:center;
+  border:1px solid rgba(255,255,255,.08);
+}
+.flip-card-front{
+  background:linear-gradient(135deg,var(--bg-card),rgba(26,26,46,.9));
+}
+.flip-card-back{
+  background:linear-gradient(135deg,rgba(0,240,255,.08),rgba(168,85,247,.08));
+  transform:rotateY(180deg);
+  border-color:rgba(0,240,255,.2);
+}
+.flip-card-front h3{font-size:1.3rem;margin-bottom:.8rem}
+.flip-card-front p{color:var(--text-secondary);font-size:.9rem;line-height:1.6}
+.flip-hint{
+  position:absolute;bottom:1rem;right:1.5rem;
+  font-size:.7rem;color:var(--text-secondary);
+  display:flex;align-items:center;gap:.3rem;
+}
+.flip-card-back h4{font-size:1rem;margin-bottom:.8rem;color:var(--accent-cyan)}
+.flip-card-back p{font-size:.85rem;line-height:1.7;color:var(--text-secondary)}
+
+/* ═══════════════════════════════════════════ */
+/*  ANIMATED PIPELINE                         */
+/* ═══════════════════════════════════════════ */
+.pipeline{
+  display:flex;align-items:center;gap:0;
+  max-width:1100px;width:100%;
+  overflow-x:auto;padding:2rem 0;
+  justify-content:center;flex-wrap:wrap;
+}
+.pipeline-node{
+  padding:1rem 1.5rem;border-radius:14px;
+  text-align:center;min-width:140px;
+  position:relative;
+  opacity:0;transform:scale(.8);
+}
+.pipeline-node h5{font-size:.85rem;font-weight:700;margin-bottom:.3rem}
+.pipeline-node p{font-size:.72rem;color:var(--text-secondary)}
+.pipeline-arrow{
+  font-size:1.5rem;color:var(--accent-cyan);
+  padding:0 .3rem;opacity:0;
+  min-width:30px;text-align:center;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  COMPARISON TABLE                          */
+/* ═══════════════════════════════════════════ */
+.comp-table-wrap{
+  max-width:900px;width:100%;overflow-x:auto;
+}
+.comp-table{
+  width:100%;border-collapse:collapse;
+}
+.comp-table th,.comp-table td{
+  padding:1rem 1.5rem;text-align:left;
+  border-bottom:1px solid rgba(255,255,255,.06);
+  font-size:.88rem;
+}
+.comp-table th{
+  color:var(--accent-cyan);font-weight:700;
+  font-size:.75rem;letter-spacing:1px;
+  text-transform:uppercase;
+}
+.comp-table tr{
+  opacity:0;transform:translateX(-20px);
+}
+.comp-table tr:hover td{
+  background:rgba(0,240,255,.03);
+}
+.tag{
+  display:inline-block;padding:.2rem .6rem;
+  border-radius:6px;font-size:.72rem;font-weight:700;
+}
+.tag-green{background:rgba(34,197,94,.15);color:var(--accent-green)}
+.tag-red{background:rgba(239,68,68,.15);color:var(--accent-red)}
+.tag-yellow{background:rgba(234,179,8,.15);color:var(--accent-yellow)}
+
+/* ═══════════════════════════════════════════ */
+/*  WEBHOOK RETRY VISUALIZATION               */
+/* ═══════════════════════════════════════════ */
+.retry-timeline{
+  display:flex;flex-direction:column;gap:0;
+  max-width:700px;width:100%;
+}
+.retry-step{
+  display:flex;align-items:center;gap:1.5rem;
+  padding:1rem 0;position:relative;
+  opacity:0;transform:translateX(-20px);
+}
+.retry-step::before{
+  content:'';position:absolute;
+  left:20px;top:48px;bottom:-1rem;width:2px;
+  background:rgba(255,255,255,.06);
+}
+.retry-step:last-child::before{display:none}
+.retry-dot{
+  width:42px;height:42px;min-width:42px;
+  border-radius:50%;display:flex;
+  align-items:center;justify-content:center;
+  font-size:1rem;position:relative;z-index:2;
+}
+.retry-info h5{font-size:.95rem;font-weight:700;margin-bottom:.2rem}
+.retry-info p{font-size:.82rem;color:var(--text-secondary)}
+.retry-info .time-badge{
+  display:inline-block;padding:.15rem .5rem;
+  border-radius:5px;font-size:.7rem;font-weight:700;
+  margin-top:.3rem;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  FINAL VERDICT                             */
+/* ═══════════════════════════════════════════ */
+.verdict-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+  gap:1.5rem;max-width:1100px;width:100%;
+}
+.verdict-card{
+  padding:2rem;border-radius:16px;
+  background:var(--bg-card);
+  border:1px solid rgba(255,255,255,.06);
+  text-align:center;
+  opacity:0;transform:translateY(30px);
+  transition:transform .3s,border-color .3s,box-shadow .3s;
+}
+.verdict-card:hover{
+  transform:translateY(-5px) !important;
+  border-color:rgba(0,240,255,.3);
+  box-shadow:var(--glow-cyan);
+}
+.verdict-card .v-icon{font-size:2.5rem;margin-bottom:1rem}
+.verdict-card h4{font-size:1.1rem;font-weight:700;margin-bottom:.5rem}
+.verdict-card p{font-size:.85rem;color:var(--text-secondary);line-height:1.6}
+.verdict-card .v-tag{
+  display:inline-block;margin-top:.8rem;
+  padding:.3rem .8rem;border-radius:8px;
+  font-size:.75rem;font-weight:700;
+  background:rgba(0,240,255,.1);color:var(--accent-cyan);
+}
+
+/* Big cost label */
+.cost-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.8rem 2rem;border-radius:999px;
+  font-size:1.5rem;font-weight:900;
+  background:linear-gradient(135deg,rgba(34,197,94,.15),rgba(0,240,255,.15));
+  border:2px solid var(--accent-green);
+  color:var(--accent-green);
+  margin:2rem 0;
+  animation:pulse-cost 2s ease-in-out infinite;
+}
+@keyframes pulse-cost{
+  0%,100%{box-shadow:0 0 20px rgba(34,197,94,.2)}
+  50%{box-shadow:0 0 40px rgba(34,197,94,.4)}
+}
+
+/* ═══════════════════════════════════════════ */
+/*  PARTICLES OVERLAY                         */
+/* ═══════════════════════════════════════════ */
+.particles{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:0;overflow:hidden;
+}
+.particle{
+  position:absolute;border-radius:50%;
+  opacity:.15;animation:floatUp linear infinite;
+}
+@keyframes floatUp{
+  0%{transform:translateY(100vh) scale(0);opacity:0}
+  10%{opacity:.15}
+  90%{opacity:.15}
+  100%{transform:translateY(-20vh) scale(1);opacity:0}
+}
+
+/* ═══════════════════════════════════════════ */
+/*  ANIMATED CONNECTOR LINES                  */
+/* ═══════════════════════════════════════════ */
+.connector-svg{
+  position:absolute;width:100%;height:100%;
+  top:0;left:0;pointer-events:none;
+  z-index:0;
+}
+.connector-svg path{
+  stroke:var(--accent-cyan);stroke-width:2;
+  fill:none;stroke-dasharray:1000;
+  stroke-dashoffset:1000;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  JWT TOKEN VISUAL                          */
+/* ═══════════════════════════════════════════ */
+.jwt-visual{
+  background:var(--bg-card);
+  border-radius:16px;padding:2rem;
+  border:1px solid rgba(255,255,255,.08);
+  font-family:'Fira Code',monospace;
+  font-size:.75rem;max-width:450px;width:100%;
+  position:relative;overflow:hidden;
+}
+.jwt-header{
+  color:var(--accent-red);margin-bottom:.3rem;
+}
+.jwt-payload{
+  color:var(--accent-purple);margin-bottom:.3rem;
+}
+.jwt-sig{
+  color:var(--accent-cyan);
+}
+.jwt-visual .dot{
+  color:var(--text-secondary);font-size:1.2rem;
+}
+.jwt-label{
+  position:absolute;top:.8rem;right:1rem;
+  font-size:.65rem;font-weight:700;
+  color:var(--accent-cyan);letter-spacing:2px;
+  text-transform:uppercase;
+  font-family:'Segoe UI',sans-serif;
+}
+.jwt-decoded{
+  margin-top:1rem;padding-top:1rem;
+  border-top:1px dashed rgba(255,255,255,.1);
+}
+.jwt-decoded pre{
+  color:var(--text-secondary);
+  line-height:1.7;white-space:pre-wrap;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  GLOWING ORB DECORATION                    */
+/* ═══════════════════════════════════════════ */
+.orb{
+  position:absolute;border-radius:50%;
+  filter:blur(80px);pointer-events:none;
+  opacity:.15;
+}
+.orb-cyan{background:var(--accent-cyan)}
+.orb-purple{background:var(--accent-purple)}
+.orb-green{background:var(--accent-green)}
+
+/* ═══════════════════════════════════════════ */
+/*  ANIMATED CODE BLOCK                       */
+/* ═══════════════════════════════════════════ */
+.code-block{
+  background:rgba(0,0,0,.5);border-radius:14px;
+  padding:1.5rem;border:1px solid rgba(255,255,255,.06);
+  font-family:'Fira Code',monospace;font-size:.78rem;
+  line-height:1.8;overflow-x:auto;
+  position:relative;max-width:550px;width:100%;
+}
+.code-block .line-num{
+  color:rgba(255,255,255,.15);user-select:none;
+  display:inline-block;width:30px;
+}
+.code-block .keyword{color:var(--accent-purple)}
+.code-block .string{color:var(--accent-green)}
+.code-block .comment{color:rgba(255,255,255,.25);font-style:italic}
+.code-block .func{color:var(--accent-cyan)}
+.code-block-header{
+  display:flex;align-items:center;gap:.5rem;
+  margin-bottom:1rem;padding-bottom:.8rem;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.code-dot{width:10px;height:10px;border-radius:50%}
+.code-dot.r{background:#ef4444}
+.code-dot.y{background:#eab308}
+.code-dot.g{background:#22c55e}
+.code-filename{
+  font-size:.7rem;color:var(--text-secondary);
+  margin-left:.5rem;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  RESPONSIVE                                */
+/* ═══════════════════════════════════════════ */
+@media(max-width:900px){
+  .flaw-container{grid-template-columns:1fr;gap:2rem}
+  .nav-links{display:none}
+  .pipeline{flex-direction:column}
+  .pipeline-arrow{transform:rotate(90deg)}
+  section{padding:80px 1rem 60px}
+}
+@media(max-width:600px){
+  .overview-grid,.flip-card-grid,.verdict-grid{
+    grid-template-columns:1fr;
+  }
+  .hero-badges{flex-direction:column;align-items:center}
+  .comp-table th,.comp-table td{padding:.7rem;font-size:.78rem}
+}
+
+/* ═══════════════════════════════════════════ */
+/*  ANIMATED COUNTER                          */
+/* ═══════════════════════════════════════════ */
+.counter-row{
+  display:flex;gap:3rem;justify-content:center;
+  flex-wrap:wrap;margin:2rem 0;
+}
+.counter-item{text-align:center}
+.counter-value{
+  font-size:3rem;font-weight:900;
+  background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.counter-label{font-size:.8rem;color:var(--text-secondary);margin-top:.3rem}
+
+/* ═══════════════════════════════════════════ */
+/*  BREATHING RING                            */
+/* ═══════════════════════════════════════════ */
+.breathing-ring{
+  width:200px;height:200px;border-radius:50%;
+  position:relative;margin:2rem auto;
+}
+.breathing-ring .ring{
+  position:absolute;inset:0;border-radius:50%;
+  border:2px solid var(--accent-cyan);
+  animation:breathe 3s ease-in-out infinite;
+}
+.breathing-ring .ring:nth-child(2){
+  animation-delay:.5s;border-color:var(--accent-purple);
+}
+.breathing-ring .ring:nth-child(3){
+  animation-delay:1s;border-color:var(--accent-green);
+}
+.breathing-ring .center-text{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;font-weight:900;
+  color:var(--accent-cyan);
+}
+@keyframes breathe{
+  0%,100%{transform:scale(.85);opacity:.3}
+  50%{transform:scale(1.15);opacity:.8}
+}
+
+/* ═══════════════════════════════════════════ */
+/*  DIVIDER                                   */
+/* ═══════════════════════════════════════════ */
+.section-divider{
+  width:100%;max-width:200px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent-cyan),transparent);
+  margin:0 auto;
+}
+
+/* ═══════════════════════════════════════════ */
+/*  ERP ENDPOINT LIST                         */
+/* ═══════════════════════════════════════════ */
+.endpoint-list{
+  max-width:800px;width:100%;
+  display:flex;flex-direction:column;gap:1rem;
+}
+.endpoint-item{
+  display:flex;align-items:center;gap:1rem;
+  padding:1.2rem 1.5rem;
+  background:var(--bg-card);border-radius:14px;
+  border:1px solid rgba(255,255,255,.06);
+  opacity:0;transform:translateY(20px);
+  transition:border-color .3s,box-shadow .3s;
+}
+.endpoint-item:hover{
+  border-color:rgba(0,240,255,.3);
+  box-shadow:var(--glow-cyan);
+}
+.http-method{
+  padding:.3rem .7rem;border-radius:6px;
+  font-size:.72rem;font-weight:800;
+  min-width:55px;text-align:center;
+  font-family:'Fira Code',monospace;
+}
+.method-get{background:rgba(59,130,246,.2);color:var(--accent-blue)}
+.method-post{background:rgba(34,197,94,.2);color:var(--accent-green)}
+.endpoint-path{
+  font-family:'Fira Code',monospace;
+  font-size:.85rem;color:var(--accent-cyan);flex:1;
+}
+.endpoint-desc{
+  font-size:.8rem;color:var(--text-secondary);
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ -->
+<!--  PARTICLE BACKGROUND                       -->
+<!-- ═══════════════════════════════════════════ -->
+<div class="particles" id="particles"></div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!--  THREE.JS BACKGROUND CANVAS                -->
+<!-- ═══════════════════════════════════════════ -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- ═══════════════════════════════════════════ -->
+<!--  NAVIGATION                                 -->
+<!-- ═══════════════════════════════════════════ -->
+<nav class="nav" id="nav">
+  <div class="nav-logo">⬡ ProctorAI × ERP</div>
+  <ul class="nav-links">
+    <li><a href="#hero">Home</a></li>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#flaw1">Auth</a></li>
+    <li><a href="#flaw2">Caching</a></li>
+    <li><a href="#flaw3">Delivery</a></li>
+    <li><a href="#flaw4">Webhooks</a></li>
+    <li><a href="#flow">Full Flow</a></li>
+    <li><a href="#verdict">Verdict</a></li>
+  </ul>
+  <div class="nav-progress" id="navProgress"></div>
+</nav>
+
+<div class="content-wrap">
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 1: HERO                               -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="hero">
+  <div class="orb orb-cyan" style="width:400px;height:400px;top:10%;left:-10%"></div>
+  <div class="orb orb-purple" style="width:350px;height:350px;bottom:10%;right:-5%"></div>
+
+  <div class="hero-content">
+    <div class="cube-container">
+      <div class="cube">
+        <div class="cube-face front">⬡</div>
+        <div class="cube-face back">🔒</div>
+        <div class="cube-face right">🤖</div>
+        <div class="cube-face left">📡</div>
+        <div class="cube-face top">🎓</div>
+        <div class="cube-face bottom">⚡</div>
+      </div>
+    </div>
+
+    <p class="hero-overline">System Integration Architecture</p>
+
+    <h1 class="hero-title">
+      <span class="line1">ProctorAI × Java ERP</span><br>
+      <span class="line2">Integration Blueprint</span>
+    </h1>
+
+    <p class="hero-desc">
+      A zero-cost, bulletproof integration between your AI proctoring platform 
+      and existing Java ERP — using JWT, webhooks, and smart caching.
+    </p>
+
+    <div class="hero-badges">
+      <div class="hero-badge"><span class="icon">🔐</span> JWT Signed Tokens</div>
+      <div class="hero-badge"><span class="icon">🚀</span> Zero Middleware</div>
+      <div class="hero-badge"><span class="icon">💰</span> $0 Cost</div>
+      <div class="hero-badge"><span class="icon">🛡️</span> Dead Letter Queue</div>
+    </div>
+  </div>
+
+  <div class="scroll-indicator" id="scrollIndicator">
+    <div class="scroll-mouse"><div class="scroll-dot"></div></div>
+    <span class="scroll-text">SCROLL TO EXPLORE</span>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 2: WHAT'S CORRECT OVERVIEW            -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="overview">
+  <div class="orb orb-green" style="width:300px;height:300px;top:20%;right:-8%"></div>
+
+  <span class="section-badge" style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:var(--accent-green)">
+    ✅ WHAT'S CORRECT
+  </span>
+  <h2 class="section-title">
+    The <span class="highlight-green">Solid Foundation</span>
+  </h2>
+  <p class="section-subtitle">
+    The overall integration pattern is architecturally sound. 
+    These five decisions are exactly right.
+  </p>
+
+  <div class="overview-grid">
+    <div class="overview-card">
+      <div class="card-checkmark">✓</div>
+      <div class="card-icon" style="background:rgba(0,240,255,.1)">🔑</div>
+      <h3>Session Code Approach</h3>
+      <p>Simple, works without modifying ERP authentication. Students get a code, type it in — no SSO integration needed.</p>
+    </div>
+    <div class="overview-card">
+      <div class="card-checkmark">✓</div>
+      <div class="card-icon" style="background:rgba(168,85,247,.1)">⚡</div>
+      <h3>FastAPI as the Bridge</h3>
+      <p>ERP never talks to LiveKit directly. FastAPI orchestrates everything — clean separation of concerns.</p>
+    </div>
+    <div class="overview-card">
+      <div class="card-checkmark">✓</div>
+      <div class="card-icon" style="background:rgba(34,197,94,.1)">📨</div>
+      <h3>Webhook for Results</h3>
+      <p>Clean, decoupled delivery. FastAPI pushes proctoring results to ERP when ready — no polling needed.</p>
+    </div>
+    <div class="overview-card">
+      <div class="card-checkmark">✓</div>
+      <div class="card-icon" style="background:rgba(249,115,22,.1)">🎓</div>
+      <h3>ERP Keeps Its Logic</h3>
+      <p>Exam creation, grading, student management — all stays in ERP. Don't rebuild what already works.</p>
+    </div>
+    <div class="overview-card">
+      <div class="card-checkmark">✓</div>
+      <div class="card-icon" style="background:rgba(234,179,8,.1)">💰</div>
+      <h3>Zero Cost Stack</h3>
+      <p>No paid API gateways, no message buses, no middleware licenses. Pure HTTP + JWT + PostgreSQL.</p>
+    </div>
+  </div>
+
+  <div class="counter-row" style="margin-top:3rem">
+    <div class="counter-item">
+      <div class="counter-value" data-target="0">$0</div>
+      <div class="counter-label">Integration Cost</div>
+    </div>
+    <div class="counter-item">
+      <div class="counter-value" data-target="3">0</div>
+      <div class="counter-label">ERP Endpoints Needed</div>
+    </div>
+    <div class="counter-item">
+      <div class="counter-value" data-target="4">0</div>
+      <div class="counter-label">Flaws Identified</div>
+    </div>
+    <div class="counter-item">
+      <div class="counter-value" data-target="4">0</div>
+      <div class="counter-label">Flaws Fixed</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 3: FLAW 1 — WEAK AUTH                 -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="flaw1" class="flaw-section">
+  <div class="flaw-number">01</div>
+  <div class="orb orb-cyan" style="width:300px;height:300px;top:30%;left:-10%"></div>
+
+  <span class="section-badge" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--accent-red)">
+    ⚠️ FLAW #1
+  </span>
+  <h2 class="section-title">
+    Session Code Is <span class="highlight-red">Weak Authentication</span>
+  </h2>
+  <p class="section-subtitle">
+    A plain session code can be shared, photographed, or reused. 
+    There's no binding between WHO typed the code and WHO it was issued to.
+  </p>
+
+  <div class="flaw-container">
+    <!-- LEFT: Problem -->
+    <div>
+      <div class="comparison-box" style="margin-bottom:1.5rem">
+        <div class="comp-header bad">❌ Current Problem</div>
+        <div class="comp-body">
+<pre>Student sees "<span class="err">CS101-XYZ</span>" on ERP screen
+Student types it into Tauri app
+FastAPI blindly trusts the code
+
+<span class="err">ATTACK VECTORS:</span>
+→ Student shares code with a friend
+→ Student photographs the code
+→ Code has no expiry
+→ No identity binding
+→ Friend in another room takes exam</pre>
+        </div>
+      </div>
+
+      <div class="comparison-box">
+        <div class="comp-header good">✅ The Fix: Signed JWT Token</div>
+        <div class="comp-body">
+<pre><span class="ok">Step 1:</span> Student clicks "Launch Exam" in ERP
+<span class="ok">Step 2:</span> ERP generates a signed JWT
+<span class="ok">Step 3:</span> ERP shows short code: "<span class="hl">CS101-A7X9</span>"
+<span class="ok">Step 4:</span> Student types code into Tauri
+<span class="ok">Step 5:</span> FastAPI verifies JWT signature
+<span class="ok">Step 6:</span> Code becomes <span class="ok">SINGLE USE</span>
+
+<span class="hl">Result:</span> Can't share, can't reuse, expires in 5 min</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: JWT Visual -->
+    <div class="flaw-visual" style="flex-direction:column">
+      <div class="jwt-visual">
+        <div class="jwt-label">JWT TOKEN</div>
+        <div class="jwt-header">eyJhbGciOiJIUzI1NiJ9</div>
+        <div class="dot">.</div>
+        <div class="jwt-payload">eyJzdHVkZW50X2lkIjoiU1RVXzEyMyIsImV4YW1faWQi<br>OiJDUzEwMV9GSU5BTCIsIm5hbWUiOiJEaXZ5YW5zaCJ9</div>
+        <div class="dot">.</div>
+        <div class="jwt-sig">dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk</div>
+        <div class="jwt-decoded">
+<pre>{
+  "<span class="hl">student_id</span>": "STU_123",
+  "<span class="hl">exam_id</span>": "CS101_FINAL",
+  "<span class="hl">student_name</span>": "Divyansh",
+  "<span class="hl">photo_url</span>": "/api/photos/STU_123.jpg",
+  "<span class="hl">exam_duration</span>": 60,
+  "<span class="warn">issued_at</span>": 1719000000,
+  "<span class="err">expires_at</span>": 1719000300
+}</pre>
+        </div>
+      </div>
+
+      <div style="margin-top:1.5rem;text-align:center">
+        <div class="hero-badge" style="border-color:rgba(34,197,94,.3)">
+          <span class="icon">🔐</span>
+          <span style="color:var(--accent-green);font-weight:700">Signed with shared secret • HMAC-SHA256</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 4: FLAW 2 — NO CACHING               -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="flaw2" class="flaw-section">
+  <div class="flaw-number">02</div>
+  <div class="orb orb-purple" style="width:350px;height:350px;bottom:15%;right:-10%"></div>
+
+  <span class="section-badge" style="background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.3);color:var(--accent-yellow)">
+    ⚠️ FLAW #2
+  </span>
+  <h2 class="section-title">
+    ERP Photo Fetch Has <span class="highlight-yellow">No Caching</span>
+  </h2>
+  <p class="section-subtitle">
+    1000 students starting simultaneously = 1000 photo requests hammering the Java ERP. It will crash.
+  </p>
+
+  <div class="flaw-container">
+    <!-- LEFT: The problem visualization -->
+    <div>
+      <div class="comparison-box" style="margin-bottom:1.5rem">
+        <div class="comp-header bad">❌ Without Caching — Exam Day</div>
+        <div class="comp-body">
+<pre><span class="err">1000 students</span> start exam at 10:00 AM
+  ↓
+<span class="err">1000 simultaneous</span> photo requests to Java ERP
+  ↓
+Java ERP database gets <span class="err">HAMMERED</span>
+  ↓
+Slow responses... timeouts... <span class="err">CRASH</span>
+  ↓
+Students stuck on <span class="err">"Verifying Identity..."</span>
+  ↓
+☠️ Exam day ruined</pre>
+        </div>
+      </div>
+
+      <div class="comparison-box">
+        <div class="comp-header good">✅ With Pre-Fetch Caching</div>
+        <div class="comp-body">
+<pre><span class="ok">Day before exam:</span>
+  Professor creates exam in ERP
+  ERP sends student list to FastAPI
+  FastAPI downloads ALL photos → <span class="hl">MinIO</span>
+  Pre-computes face embeddings → <span class="hl">Redis</span>
+
+<span class="ok">Exam day:</span>
+  1000 students start at 10:00 AM
+  Face match is <span class="ok">INSTANT</span> (from cache)
+  <span class="ok">ZERO</span> ERP calls needed
+  <span class="ok">ZERO</span> network dependency
+  ✅ Exam runs perfectly</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: The pipeline -->
+    <div class="flaw-visual" style="flex-direction:column;gap:1.5rem">
+      <div class="code-block">
+        <div class="code-block-header">
+          <div class="code-dot r"></div>
+          <div class="code-dot y"></div>
+          <div class="code-dot g"></div>
+          <span class="code-filename">POST /api/v1/exam/setup</span>
+        </div>
+<span class="line-num">1</span>  {
+<span class="line-num">2</span>    <span class="string">"exam_id"</span>: <span class="string">"CS101_FINAL"</span>,
+<span class="line-num">3</span>    <span class="string">"duration"</span>: <span class="func">60</span>,
+<span class="line-num">4</span>    <span class="string">"students"</span>: [
+<span class="line-num">5</span>      {
+<span class="line-num">6</span>        <span class="string">"id"</span>: <span class="string">"STU_123"</span>,
+<span class="line-num">7</span>        <span class="string">"name"</span>: <span class="string">"Divyansh"</span>,
+<span class="line-num">8</span>        <span class="string">"photo_url"</span>: <span class="string">"..."</span>
+<span class="line-num">9</span>      },
+<span class="line-num">10</span>     <span class="comment">// ... 999 more students</span>
+<span class="line-num">11</span>   ]
+<span class="line-num">12</span> }
+      </div>
+
+      <div class="pipeline" style="flex-direction:column;gap:.5rem;align-items:stretch">
+        <div class="pipeline-node" style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);opacity:1;transform:none">
+          <h5 style="color:var(--accent-blue)">📥 Download</h5>
+          <p>All photos from ERP</p>
+        </div>
+        <div class="pipeline-arrow" style="opacity:1;transform:rotate(90deg)">→</div>
+        <div class="pipeline-node" style="background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);opacity:1;transform:none">
+          <h5 style="color:var(--accent-orange)">🗄️ Store</h5>
+          <p>Photos → MinIO bucket</p>
+        </div>
+        <div class="pipeline-arrow" style="opacity:1;transform:rotate(90deg)">→</div>
+        <div class="pipeline-node" style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);opacity:1;transform:none">
+          <h5 style="color:var(--accent-purple)">🧠 Compute</h5>
+          <p>Face embeddings → Redis</p>
+        </div>
+        <div class="pipeline-arrow" style="opacity:1;transform:rotate(90deg)">→</div>
+        <div class="pipeline-node" style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);opacity:1;transform:none">
+          <h5 style="color:var(--accent-green)">⚡ Ready</h5>
+          <p>Instant match on exam day</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 5: FLAW 3 — EXAM DELIVERY             -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="flaw3" class="flaw-section">
+  <div class="flaw-number">03</div>
+  <div class="orb orb-cyan" style="width:300px;height:300px;top:20%;right:-8%"></div>
+
+  <span class="section-badge" style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.3);color:var(--accent-blue)">
+    ⚠️ FLAW #3
+  </span>
+  <h2 class="section-title">
+    Exam Delivery Needs <span class="highlight-cyan">Clarity</span>
+  </h2>
+  <p class="section-subtitle">
+    Should the exam be rendered via iframe or rebuilt from scratch? Here's the clear comparison.
+  </p>
+
+  <div class="flip-card-grid">
+    <!-- Card A: iframe -->
+    <div class="flip-card">
+      <div class="flip-card-inner">
+        <div class="flip-card-front">
+          <div style="font-size:2.5rem;margin-bottom:1rem">🖼️</div>
+          <h3>Option A: <span class="highlight-green">iFrame Embed</span></h3>
+          <p>Embed the existing ERP exam page inside Tauri's locked WebView. Zero UI rebuilding.</p>
+          <div class="flip-hint">↻ Hover for details</div>
+        </div>
+        <div class="flip-card-back">
+          <h4>✅ Why This Wins</h4>
+          <p>
+            <strong>Pros:</strong><br>
+            • Zero work — ERP page already exists<br>
+            • ERP team maintains their own UI<br>
+            • Answers go directly to ERP<br><br>
+            <strong>Security Fix:</strong><br>
+            • Tauri locks URL to erp.college.edu/exam/*<br>
+            • Block ALL other navigation<br>
+            • Disable right-click & dev tools<br><br>
+            <span style="color:var(--accent-green);font-weight:700">⭐ RECOMMENDED FOR LAUNCH</span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card B: API Pull -->
+    <div class="flip-card">
+      <div class="flip-card-inner">
+        <div class="flip-card-front">
+          <div style="font-size:2.5rem;margin-bottom:1rem">🔧</div>
+          <h3>Option B: <span class="highlight-yellow">API Pull + Custom UI</span></h3>
+          <p>Pull questions via API, render everything in React inside Tauri. Full control but heavy work.</p>
+          <div class="flip-hint">↻ Hover for details</div>
+        </div>
+        <div class="flip-card-back">
+          <h4>⚠️ Phase 2 Only</h4>
+          <p>
+            <strong>Pros:</strong><br>
+            • Full control over UI<br>
+            • Works offline (cache questions)<br>
+            • No CORS issues<br><br>
+            <strong>Cons:</strong><br>
+            • Build: MCQ renderer, timer, essay editor, file upload, navigation, auto-save<br>
+            • Handle answer submission to ERP<br>
+            • <span style="color:var(--accent-red);font-weight:700">3-4 weeks extra work</span><br><br>
+            <span style="color:var(--accent-yellow);font-weight:700">Only if ERP can't embed</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comparison Table -->
+  <div class="comp-table-wrap" style="margin-top:3rem">
+    <table class="comp-table">
+      <thead>
+        <tr style="opacity:1;transform:none">
+          <th>Criteria</th>
+          <th>iFrame Embed</th>
+          <th>Custom API Pull</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Development Time</td><td><span class="tag tag-green">1 day</span></td><td><span class="tag tag-red">3-4 weeks</span></td></tr>
+        <tr><td>UI Maintenance</td><td><span class="tag tag-green">ERP team</span></td><td><span class="tag tag-red">Your team</span></td></tr>
+        <tr><td>Answer Handling</td><td><span class="tag tag-green">Direct to ERP</span></td><td><span class="tag tag-yellow">Via API</span></td></tr>
+        <tr><td>Offline Support</td><td><span class="tag tag-red">No</span></td><td><span class="tag tag-green">Yes</span></td></tr>
+        <tr><td>CORS Complexity</td><td><span class="tag tag-yellow">Medium</span></td><td><span class="tag tag-green">None</span></td></tr>
+        <tr><td>UI Control</td><td><span class="tag tag-yellow">Limited</span></td><td><span class="tag tag-green">Full</span></td></tr>
+        <tr><td>Recommendation</td><td><span class="tag tag-green">✅ Phase 1</span></td><td><span class="tag tag-yellow">Phase 2</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 6: FLAW 4 — WEBHOOK DELIVERY          -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="flaw4" class="flaw-section">
+  <div class="flaw-number">04</div>
+  <div class="orb orb-green" style="width:300px;height:300px;bottom:20%;left:-8%"></div>
+
+  <span class="section-badge" style="background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);color:var(--accent-orange)">
+    ⚠️ FLAW #4
+  </span>
+  <h2 class="section-title">
+    Webhook Delivery Has <span class="highlight-orange">No Guarantee</span>
+  </h2>
+  <p class="section-subtitle">
+    What if the ERP server is down? Network timeout? 500 error? You can't lose exam results.
+  </p>
+
+  <div class="flaw-container">
+    <!-- LEFT: Retry Timeline -->
+    <div>
+      <h3 style="margin-bottom:1.5rem;font-size:1.2rem">
+        📡 Exponential Backoff Retry
+      </h3>
+
+      <div class="retry-timeline">
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(34,197,94,.15);color:var(--accent-green)">📤</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-green)">Attempt 1 — Immediate</h5>
+            <p>Send POST to ERP right away</p>
+            <span class="time-badge" style="background:rgba(34,197,94,.1);color:var(--accent-green)">t = 0s</span>
+          </div>
+        </div>
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(234,179,8,.15);color:var(--accent-yellow)">🔄</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-yellow)">Retry 1 — 1 Minute</h5>
+            <p>First failure → save to Dead Letter Queue</p>
+            <span class="time-badge" style="background:rgba(234,179,8,.1);color:var(--accent-yellow)">t = 1min</span>
+          </div>
+        </div>
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(249,115,22,.15);color:var(--accent-orange)">🔄</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-orange)">Retry 2 — 5 Minutes</h5>
+            <p>Exponential backoff kicks in</p>
+            <span class="time-badge" style="background:rgba(249,115,22,.1);color:var(--accent-orange)">t = 5min</span>
+          </div>
+        </div>
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(249,115,22,.15);color:var(--accent-orange)">🔄</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-orange)">Retry 3 — 15 Minutes</h5>
+            <p>Still trying...</p>
+            <span class="time-badge" style="background:rgba(249,115,22,.1);color:var(--accent-orange)">t = 15min</span>
+          </div>
+        </div>
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(239,68,68,.15);color:var(--accent-red)">🔄</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-red)">Retry 4 — 1 Hour</h5>
+            <p>Getting serious</p>
+            <span class="time-badge" style="background:rgba(239,68,68,.1);color:var(--accent-red)">t = 60min</span>
+          </div>
+        </div>
+        <div class="retry-step">
+          <div class="retry-dot" style="background:rgba(239,68,68,.15);color:var(--accent-red)">🚨</div>
+          <div class="retry-info">
+            <h5 style="color:var(--accent-red)">Final — Alert Admin</h5>
+            <p>After 5 failures: notify admin dashboard for manual action</p>
+            <span class="time-badge" style="background:rgba(239,68,68,.1);color:var(--accent-red)">MANUAL</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: DLQ Code -->
+    <div class="flaw-visual" style="flex-direction:column;gap:1.5rem">
+      <div class="code-block">
+        <div class="code-block-header">
+          <div class="code-dot r"></div>
+          <div class="code-dot y"></div>
+          <div class="code-dot g"></div>
+          <span class="code-filename">webhook_retry.py</span>
+        </div>
+<span class="line-num">1</span>  <span class="keyword">async def</span> <span class="func">deliver_webhook</span>(result):
+<span class="line-num">2</span>    <span class="keyword">try</span>:
+<span class="line-num">3</span>      resp = <span class="keyword">await</span> http.post(
+<span class="line-num">4</span>        ERP_URL, json=result
+<span class="line-num">5</span>      )
+<span class="line-num">6</span>      <span class="keyword">if</span> resp.status == <span class="func">200</span>:
+<span class="line-num">7</span>        mark_sent(result.id) <span class="comment"># ✅</span>
+<span class="line-num">8</span>      <span class="keyword">else</span>:
+<span class="line-num">9</span>        save_to_dlq(result) <span class="comment"># 📥</span>
+<span class="line-num">10</span>   <span class="keyword">except</span> Exception:
+<span class="line-num">11</span>     save_to_dlq(result) <span class="comment"># 📥</span>
+<span class="line-num">12</span>
+<span class="line-num">13</span> <span class="comment"># Background job every 60s</span>
+<span class="line-num">14</span> <span class="keyword">async def</span> <span class="func">retry_dlq</span>():
+<span class="line-num">15</span>   pending = db.query(<span class="string">"""
+<span class="line-num">16</span>     SELECT * FROM webhook_dlq
+<span class="line-num">17</span>     WHERE resolved = false
+<span class="line-num">18</span>     AND next_retry <= NOW()
+<span class="line-num">19</span>     AND retry_count < 5
+<span class="line-num">20</span>   """</span>)
+<span class="line-num">21</span>   <span class="keyword">for</span> item <span class="keyword">in</span> pending:
+<span class="line-num">22</span>     <span class="keyword">await</span> deliver_webhook(item)
+      </div>
+
+      <div class="hero-badge" style="border-color:rgba(34,197,94,.3);justify-content:center">
+        <span class="icon">🛡️</span>
+        <span style="color:var(--accent-green);font-weight:700">Zero Data Loss Guaranteed</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 7: COMPLETE FLOW                       -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="flow" style="min-height:auto;padding-top:120px;padding-bottom:120px">
+  <span class="section-badge" style="background:rgba(0,240,255,.1);border:1px solid rgba(0,240,255,.3);color:var(--accent-cyan)">
+    🔄 COMPLETE FLOW
+  </span>
+  <h2 class="section-title">
+    The <span class="highlight-cyan">Corrected</span> Integration Flow
+  </h2>
+  <p class="section-subtitle">
+    End-to-end: from exam setup to final report delivery. Every step, every system, every handoff.
+  </p>
+
+  <!-- PHASE A: Before Exam Day -->
+  <div style="max-width:900px;width:100%;margin-bottom:4rem">
+    <h3 style="font-size:1.3rem;margin-bottom:2rem;display:flex;align-items:center;gap:.5rem">
+      <span style="background:rgba(168,85,247,.15);padding:.3rem .8rem;border-radius:8px;font-size:.8rem;color:var(--accent-purple)">PHASE A</span>
+      Before Exam Day — Setup
+    </h3>
+
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(59,130,246,.15);color:var(--accent-blue)">👨‍🏫</div>
+        <div class="flow-content">
+          <h4>Professor Creates Exam in ERP</h4>
+          <p>Sets up questions, duration, enrolled students — all in the existing Java ERP system.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(168,85,247,.15);color:var(--accent-purple)">📡</div>
+        <div class="flow-content">
+          <h4>ERP Calls FastAPI: Setup Endpoint</h4>
+          <p>Sends student list, exam config, and photo URLs to the proctoring system.</p>
+          <div class="flow-code">POST /api/v1/exam/setup
+{
+  "exam_id": "CS101_FINAL",
+  "duration": 60,
+  "exam_url": "https://erp.college.edu/exam/CS101",
+  "students": [
+    {"id": "STU_123", "name": "Divyansh", "photo_url": "..."},
+    {"id": "STU_124", "name": "Rahul", "photo_url": "..."}
+  ]
+}</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(249,115,22,.15);color:var(--accent-orange)">📸</div>
+        <div class="flow-content">
+          <h4>FastAPI Pre-Fetches Everything</h4>
+          <p>Downloads all student photos → MinIO. Pre-computes face embeddings → Redis. Creates exam session rows (SCHEDULED).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE B: Exam Day -->
+  <div style="max-width:900px;width:100%;margin-bottom:4rem">
+    <h3 style="font-size:1.3rem;margin-bottom:2rem;display:flex;align-items:center;gap:.5rem">
+      <span style="background:rgba(0,240,255,.15);padding:.3rem .8rem;border-radius:8px;font-size:.8rem;color:var(--accent-cyan)">PHASE B</span>
+      Exam Day — Live Flow
+    </h3>
+
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(34,197,94,.15);color:var(--accent-green)">🔐</div>
+        <div class="flow-content">
+          <h4>Student Launches Exam in ERP</h4>
+          <p>ERP generates signed JWT + short code "CS101-A7X9". Student types code into Tauri app.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(0,240,255,.15);color:var(--accent-cyan)">✅</div>
+        <div class="flow-content">
+          <h4>JWT Verification</h4>
+          <p>Tauri → FastAPI → ERP: verify signature, check expiry, mark as single-use.</p>
+          <div class="flow-code">POST /api/v1/session/verify  →  GET /api/v1/session/CS101-A7X9
+FastAPI verifies JWT → returns exam config to Tauri</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(168,85,247,.15);color:var(--accent-purple)">👤</div>
+        <div class="flow-content">
+          <h4>Identity Verification</h4>
+          <p>Face comparison against cached embedding. Voice verification. State: SCHEDULED → IDENTITY_CHECK → IN_PROGRESS.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(234,179,8,.15);color:var(--accent-yellow)">🔒</div>
+        <div class="flow-content">
+          <h4>Lockdown & Exam Start</h4>
+          <p>Tauri locks OS, opens ERP exam URL in locked iframe, starts LiveKit streaming (cam + mic + screen), begins behavioral telemetry.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(59,130,246,.15);color:var(--accent-blue)">🤖</div>
+        <div class="flow-content">
+          <h4>60 Minutes of AI Proctoring</h4>
+          <p>AI workers continuously monitor: face presence, eye tracking, audio analysis, tab switches, phone detection. Violations stored in PostgreSQL.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(34,197,94,.15);color:var(--accent-green)">📝</div>
+        <div class="flow-content">
+          <h4>Student Submits Exam</h4>
+          <p>Clicks "Submit" inside the ERP iframe. ERP receives answers directly. Tauri notifies FastAPI: exam complete.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE C: Post-Exam -->
+  <div style="max-width:900px;width:100%">
+    <h3 style="font-size:1.3rem;margin-bottom:2rem;display:flex;align-items:center;gap:.5rem">
+      <span style="background:rgba(34,197,94,.15);padding:.3rem .8rem;border-radius:8px;font-size:.8rem;color:var(--accent-green)">PHASE C</span>
+      Post-Exam — Report Delivery
+    </h3>
+
+    <div class="flow-diagram">
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(249,115,22,.15);color:var(--accent-orange)">📊</div>
+        <div class="flow-content">
+          <h4>Compile Proctoring Report</h4>
+          <p>FastAPI stops LiveKit recording, generates forensic report, calculates trust score. State: SUBMITTED → REPORT_GENERATED.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(0,240,255,.15);color:var(--accent-cyan)">📨</div>
+        <div class="flow-content">
+          <h4>Webhook to ERP (with retry)</h4>
+          <p>POST results to ERP. On failure → Dead Letter Queue → exponential backoff retry.</p>
+          <div class="flow-code">{
+  "student_id": "STU_123",
+  "trust_score": 85,
+  "risk_level": "YELLOW",
+  "violations": [...],
+  "recording_url": "https://minio.../recordings/...",
+  "evidence_hash": "sha256:abc123..."
+}</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon" style="background:rgba(34,197,94,.15);color:var(--accent-green)">✅</div>
+        <div class="flow-content">
+          <h4>Archive & Cleanup</h4>
+          <p>State: REPORT_GENERATED → ARCHIVED. Tauri app closes. All evidence preserved in MinIO with SHA-256 hashes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 8: ERP ENDPOINTS                      -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="endpoints" style="min-height:auto;padding-top:80px;padding-bottom:80px">
+  <span class="section-badge" style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:var(--accent-purple)">
+    🔌 JAVA ERP TEAM
+  </span>
+  <h2 class="section-title">
+    Only <span class="highlight-purple">3 Endpoints</span> Needed
+  </h2>
+  <p class="section-subtitle">
+    The Java ERP team's total workload. That's it — three simple HTTP endpoints.
+  </p>
+
+  <div class="endpoint-list">
+    <div class="endpoint-item">
+      <span class="http-method method-get">GET</span>
+      <span class="endpoint-path">/api/v1/session/{code}</span>
+      <span class="endpoint-desc">Return signed JWT for session code</span>
+    </div>
+    <div class="endpoint-item">
+      <span class="http-method method-post">POST</span>
+      <span class="endpoint-path">/api/v1/exam-results</span>
+      <span class="endpoint-desc">Receive proctoring results webhook</span>
+    </div>
+    <div class="endpoint-item">
+      <span class="http-method method-post">POST</span>
+      <span class="endpoint-path">/api/v1/exam/setup</span>
+      <span class="endpoint-desc">Send student list + exam config</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SECTION 9: FINAL VERDICT                      -->
+<!-- ═══════════════════════════════════════════════ -->
+<section id="verdict">
+  <div class="orb orb-cyan" style="width:400px;height:400px;top:10%;left:-10%"></div>
+  <div class="orb orb-purple" style="width:350px;height:350px;bottom:10%;right:-5%"></div>
+
+  <span class="section-badge" style="background:rgba(0,240,255,.1);border:1px solid rgba(0,240,255,.3);color:var(--accent-cyan)">
+    🏆 FINAL VERDICT
+  </span>
+  <h2 class="section-title">
+    <span class="highlight-cyan">Bulletproof</span> & <span class="highlight-green">Free</span>
+  </h2>
+
+  <div class="cost-badge">💰 Total Cost: $0</div>
+
+  <div class="verdict-grid">
+    <div class="verdict-card">
+      <div class="v-icon">🔐</div>
+      <h4>JWT Signed Tokens</h4>
+      <p>Industry standard. Banks use this. Single-use, time-limited, tamper-proof session codes.</p>
+      <span class="v-tag">PyJWT + jjwt</span>
+    </div>
+    <div class="verdict-card">
+      <div class="v-icon">📨</div>
+      <h4>Webhook Delivery</h4>
+      <p>Industry standard. Stripe, GitHub use this. With DLQ and exponential backoff retry.</p>
+      <span class="v-tag">Zero Data Loss</span>
+    </div>
+    <div class="verdict-card">
+      <div class="v-icon">📸</div>
+      <h4>Pre-Cached Photos</h4>
+      <p>Zero ERP load during exam. All photos and embeddings ready before exam day.</p>
+      <span class="v-tag">MinIO + Redis</span>
+    </div>
+    <div class="verdict-card">
+      <div class="v-icon">🖼️</div>
+      <h4>iFrame Exam Delivery</h4>
+      <p>Don't rebuild what exists. Lock the WebView URL, use the ERP's existing exam page.</p>
+      <span class="v-tag">Tauri WebView</span>
+    </div>
+    <div class="verdict-card">
+      <div class="v-icon">🚀</div>
+      <h4>Zero Middleware</h4>
+      <p>No Kafka, no gRPC, no GraphQL, no shared database. Pure HTTP + JWT + PostgreSQL.</p>
+      <span class="v-tag">Direct HTTP</span>
+    </div>
+    <div class="verdict-card">
+      <div class="v-icon">🎓</div>
+      <h4>ERP Stays Untouched</h4>
+      <p>Only 3 small API endpoints. No auth changes, no schema changes, no middleware.</p>
+      <span class="v-tag">3 Endpoints</span>
+    </div>
+  </div>
+
+  <!-- Alternatives that are worse -->
+  <div style="max-width:800px;width:100%;margin-top:4rem">
+    <h3 style="text-align:center;margin-bottom:2rem;font-size:1.3rem">
+      ❌ Alternatives That Are <span class="highlight-red">Worse</span>
+    </h3>
+    <div class="comp-table-wrap">
+      <table class="comp-table">
+        <thead>
+          <tr style="opacity:1;transform:none">
+            <th>Alternative</th>
+            <th>Why It's Worse</th>
+            <th>Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>gRPC</td><td>Java team must learn protobuf, unnecessary complexity</td><td><span class="tag tag-red">❌ Overkill</span></td></tr>
+          <tr><td>Kafka</td><td>Massive infrastructure for a request-response pattern</td><td><span class="tag tag-red">❌ Overkill</span></td></tr>
+          <tr><td>Shared Database</td><td>Security nightmare, tight coupling between systems</td><td><span class="tag tag-red">❌ Dangerous</span></td></tr>
+          <tr><td>GraphQL Federation</td><td>Cool tech, zero benefit for this use case</td><td><span class="tag tag-red">❌ Pointless</span></td></tr>
+          <tr><td>Our Approach</td><td>HTTP + JWT + Webhook + DLQ</td><td><span class="tag tag-green">✅ Perfect</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Breathing ring -->
+  <div class="breathing-ring" style="margin-top:4rem">
+    <div class="ring"></div>
+    <div class="ring"></div>
+    <div class="ring"></div>
+    <div class="center-text">✅</div>
+  </div>
+
+  <p style="text-align:center;color:var(--text-secondary);font-size:1rem;margin-top:1rem">
+    The integration architecture is <strong style="color:var(--accent-green)">complete</strong> and <strong style="color:var(--accent-cyan)">bulletproof</strong>.
+  </p>
+</section>
+
+<!-- Footer -->
+<footer style="padding:3rem 2rem;text-align:center;border-top:1px solid rgba(255,255,255,.05)">
+  <p style="color:var(--text-secondary);font-size:.8rem">
+    ProctorAI × Java ERP Integration Architecture • Built with zero middleware • $0 total cost
+  </p>
+</footer>
+
+</div> <!-- end content-wrap -->
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  JAVASCRIPT                                     -->
+<!-- ═══════════════════════════════════════════════ -->
+<script>
+// ═══════════════════════════════════════════
+//  THREE.JS BACKGROUND
+// ═══════════════════════════════════════════
+(function initThreeJS() {
+  const canvas = document.getElementById('bg-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.z = 30;
+
+  // Floating geometry particles
+  const geometries = [];
+  const shapes = [
+    new THREE.IcosahedronGeometry(0.5, 0),
+    new THREE.OctahedronGeometry(0.4, 0),
+    new THREE.TetrahedronGeometry(0.45, 0),
+    new THREE.TorusGeometry(0.3, 0.12, 8, 16),
+  ];
+
+  for (let i = 0; i < 80; i++) {
+    const geo = shapes[Math.floor(Math.random() * shapes.length)];
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color().setHSL(0.55 + Math.random() * 0.15, 0.8, 0.6),
+      wireframe: true,
+      transparent: true,
+      opacity: 0.12 + Math.random() * 0.1,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(
+      (Math.random() - 0.5) * 60,
+      (Math.random() - 0.5) * 60,
+      (Math.random() - 0.5) * 40
+    );
+    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+    mesh.userData = {
+      rotSpeed: { x: (Math.random() - 0.5) * 0.01, y: (Math.random() - 0.5) * 0.01 },
+      floatSpeed: 0.003 + Math.random() * 0.005,
+      floatOffset: Math.random() * Math.PI * 2,
+    };
+    scene.add(mesh);
+    geometries.push(mesh);
+  }
+
+  // Connecting lines
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.04 });
+  const lineGeo = new THREE.BufferGeometry();
+  const linePositions = [];
+  for (let i = 0; i < 40; i++) {
+    const a = geometries[Math.floor(Math.random() * geometries.length)];
+    const b = geometries[Math.floor(Math.random() * geometries.length)];
+    linePositions.push(a.position.x, a.position.y, a.position.z);
+    linePositions.push(b.position.x, b.position.y, b.position.z);
+  }
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+  scene.add(new THREE.LineSegments(lineGeo, lineMat));
+
+  let mouseX = 0, mouseY = 0;
+  document.addEventListener('mousemove', (e) => {
+    mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+    mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = Date.now() * 0.001;
+
+    geometries.forEach(m => {
+      m.rotation.x += m.userData.rotSpeed.x;
+      m.rotation.y += m.userData.rotSpeed.y;
+      m.position.y += Math.sin(t * m.userData.floatSpeed + m.userData.floatOffset) * 0.005;
+    });
+
+    camera.position.x += (mouseX * 3 - camera.position.x) * 0.02;
+    camera.position.y += (-mouseY * 3 - camera.position.y) * 0.02;
+    camera.lookAt(0, 0, 0);
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+})();
+
+// ═══════════════════════════════════════════
+//  DOM PARTICLES
+// ═══════════════════════════════════════════
+(function initParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['#00f0ff', '#a855f7', '#22c55e', '#3b82f6'];
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 3 + Math.random() * 5;
+    p.style.cssText = `
+      width:${size}px;height:${size}px;
+      left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${10+Math.random()*20}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    container.appendChild(p);
+  }
+})();
+
+// ═══════════════════════════════════════════
+//  GSAP ANIMATIONS
+// ═══════════════════════════════════════════
+gsap.registerPlugin(ScrollTrigger, TextPlugin);
+
+// Hero entrance
+const heroTL = gsap.timeline({ delay: 0.3 });
+heroTL
+  .to('.hero-overline', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' })
+  .to('.hero-title', { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, '-=0.4')
+  .to('.hero-desc', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, '-=0.5')
+  .to('.hero-badges', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, '-=0.4')
+  .to('#scrollIndicator', { opacity: 1, duration: 0.6 }, '-=0.2');
+
+// Overview cards
+gsap.utils.toArray('.overview-card').forEach((card, i) => {
+  gsap.to(card, {
+    scrollTrigger: { trigger: card, start: 'top 85%', toggleActions: 'play none none reverse' },
+    opacity: 1, y: 0, duration: 0.6, delay: i * 0.1, ease: 'power3.out',
+  });
+});
+
+// Counters
+gsap.utils.toArray('.counter-value').forEach(el => {
+  const target = parseInt(el.dataset.target);
+  if (el.textContent === '$0') return; // Skip the $0 one
+  ScrollTrigger.create({
+    trigger: el,
+    start: 'top 85%',
+    onEnter: () => {
+      gsap.to(el, {
+        duration: 1.5,
+        ease: 'power2.out',
+        onUpdate: function() {
+          el.textContent = Math.round(this.progress() * target);
+        }
+      });
+    },
+    once: true,
+  });
+});
+
+// Flow steps
+gsap.utils.toArray('.flow-step').forEach((step, i) => {
+  gsap.to(step, {
+    scrollTrigger: { trigger: step, start: 'top 85%', toggleActions: 'play none none reverse' },
+    opacity: 1, x: 0, duration: 0.6, delay: i * 0.08, ease: 'power3.out',
+  });
+});
+
+// Retry steps
+gsap.utils.toArray('.retry-step').forEach((step, i) => {
+  gsap.to(step, {
+    scrollTrigger: { trigger: step, start: 'top 88%', toggleActions: 'play none none reverse' },
+    opacity: 1, x: 0, duration: 0.5, delay: i * 0.1, ease: 'power3.out',
+  });
+});
+
+// Table rows
+gsap.utils.toArray('.comp-table tbody tr').forEach((row, i) => {
+  gsap.to(row, {
+    scrollTrigger: { trigger: row, start: 'top 90%', toggleActions: 'play none none reverse' },
+    opacity: 1, x: 0, duration: 0.4, delay: i * 0.05, ease: 'power3.out',
+  });
+});
+
+// Verdict cards
+gsap.utils.toArray('.verdict-card').forEach((card, i) => {
+  gsap.to(card, {
+    scrollTrigger: { trigger: card, start: 'top 85%', toggleActions: 'play none none reverse' },
+    opacity: 1, y: 0, duration: 0.6, delay: i * 0.1, ease: 'power3.out',
+  });
+});
+
+// Endpoint items
+gsap.utils.toArray('.endpoint-item').forEach((item, i) => {
+  gsap.to(item, {
+    scrollTrigger: { trigger: item, start: 'top 88%', toggleActions: 'play none none reverse' },
+    opacity: 1, y: 0, duration: 0.5, delay: i * 0.1, ease: 'power3.out',
+  });
+});
+
+// Pipeline nodes
+gsap.utils.toArray('.pipeline-node').forEach((node, i) => {
+  gsap.to(node, {
+    scrollTrigger: { trigger: node, start: 'top 88%', toggleActions: 'play none none reverse' },
+    opacity: 1, scale: 1, duration: 0.5, delay: i * 0.15, ease: 'back.out(1.7)',
+  });
+});
+gsap.utils.toArray('.pipeline-arrow').forEach((arrow, i) => {
+  gsap.to(arrow, {
+    scrollTrigger: { trigger: arrow, start: 'top 88%', toggleActions: 'play none none reverse' },
+    opacity: 1, duration: 0.3, delay: i * 0.15 + 0.1,
+  });
+});
+
+// ═══════════════════════════════════════════
+//  SCROLL PROGRESS BAR
+// ═══════════════════════════════════════════
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const progress = (scrollTop / docHeight) * 100;
+  document.getElementById('navProgress').style.width = progress + '%';
+});
+
+// ═══════════════════════════════════════════
+//  NAV HIDE/SHOW ON SCROLL
+// ═══════════════════════════════════════════
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+  const currentScroll = window.scrollY;
+  const nav = document.getElementById('nav');
+  if (currentScroll > lastScroll && currentScroll > 100) {
+    nav.classList.add('hidden');
+  } else {
+    nav.classList.remove('hidden');
+  }
+  lastScroll = currentScroll;
+});
+
+// ═══════════════════════════════════════════
+//  SMOOTH SCROLL FOR NAV LINKS
+// ═══════════════════════════════════════════
+document.querySelectorAll('.nav-links a').forEach(link => {
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(link.getAttribute('href'));
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+});
+
+// ═══════════════════════════════════════════
+//  PARALLAX FOR ORBS
+// ═══════════════════════════════════════════
+window.addEventListener('scroll', () => {
+  const scrollY = window.scrollY;
+  document.querySelectorAll('.orb').forEach((orb, i) => {
+    const speed = 0.03 + (i % 3) * 0.02;
+    orb.style.transform = `translateY(${scrollY * speed}px)`;
+  });
+});
+
+// ═══════════════════════════════════════════
+//  FLAW NUMBER PARALLAX
+// ═══════════════════════════════════════════
+gsap.utils.toArray('.flaw-number').forEach(num => {
+  gsap.to(num, {
+    scrollTrigger: {
+      trigger: num.parentElement,
+      start: 'top bottom',
+      end: 'bottom top',
+      scrub: 1,
+    },
+    y: -100,
+    ease: 'none',
+  });
+});
+</script>
+</body>
+</html>
